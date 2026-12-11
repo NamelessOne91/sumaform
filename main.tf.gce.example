@@ -1,0 +1,92 @@
+locals {
+  name_prefix         = "tfs-"
+  key_file            = "Private Key File"
+  public_key_location = "Public Key File"
+}
+
+provider "google" {
+  project = "GCP Project ID"
+  zone    = "europe-west1-b"
+}
+
+module "base" {
+  source = "./modules/base"
+
+  cc_username = "*"
+  cc_password = "*"
+
+  name_prefix = local.name_prefix
+  // if you use name_prefix, make sure to update the server_configuration for clients/minions below
+  product_version = "5.2-released"
+  provider_settings = {
+    // replace with the public IPs or CIDRs allowed to SSH/HTTPS into public instances, never "0.0.0.0/0"
+    allowed_ips         = ["203.0.113.10/32"]
+    public_key_location = local.public_key_location
+    key_file            = local.key_file
+  }
+}
+
+#================= Configuration with Mirror ================
+# uncomment the following lines if you want to reuse a data disk snapshot
+
+# data "google_compute_snapshot" "repodisk-snapshot" {
+#   name = "snapshot name"
+# }
+
+module "mirror" {
+  source = "./modules/mirror"
+
+  base_configuration = module.base.configuration
+
+  volume_provider_settings = {
+    # uncomment the following line if you want to reuse a data disk snapshot
+    #  volume_snapshot = data.google_compute_snapshot.repodisk-snapshot
+  }
+}
+
+locals {
+  base_configuration = merge(module.base.configuration,
+    {
+      mirror = length(module.mirror.configuration["hostnames"]) > 0 ? module.mirror.configuration["hostnames"][0] : null
+  })
+}
+// ================= END MIRROR =================
+
+module "server" {
+  source             = "./modules/server_containerized"
+  base_configuration = local.base_configuration
+
+  name = "server"
+  // default SL Micro images are not available on GCE, SLES 15 SP7 is a supported host
+  image = "sles15sp7o"
+
+  provider_settings = {
+    public_instance = true
+    volume_size     = 100
+  }
+}
+
+module "minion" {
+  source             = "./modules/minion"
+  base_configuration = local.base_configuration
+
+  name                 = "minion"
+  image                = "opensuse160o"
+  server_configuration = module.server.configuration
+}
+
+output "key_file" {
+  value = local.key_file
+}
+
+output "bastion_public_name" {
+  value = lookup(module.base.configuration, "bastion_host", null)
+}
+
+output "gce_server_private_name" {
+  value = module.server.configuration.hostname
+}
+
+output "gce_minion_private_names" {
+  value = module.minion.configuration.hostnames
+}

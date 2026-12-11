@@ -58,6 +58,7 @@ git clone https://github.com/uyuni-project/sumaform.git
 - z/VM hosts
 - Amazon Web Services
 - Microsoft Azure 
+- Google Compute Engine (experimental)
 - null backend
 
 **The simplest, recommended setup is to use libvirt on your local host.** That needs at least 8 GB of RAM in your machine.
@@ -120,6 +121,7 @@ Refer to the backend-specific READMEs to get started:
 - [Feilong README](backend_modules/feilong/README.md)
 - [AWS README](backend_modules/aws/README.md)
 - [AZURE README](backend_modules/azure/README.md)
+- [GCE README](backend_modules/gce/README.md)
 - [SSH README](backend_modules/ssh/README.md)
 - [NULL README](backend_modules/null/README.md)
 
